@@ -15,16 +15,21 @@
 </div>
 {%- endmacro %}
 
-{% macro scenario_picker(game, scenarios) -%}
-<div class="scenario-picker" aria-label="Учебные сценарии">
+{% macro scenario_picker(game, scenarios, tab, report_number=none) -%}
+<nav class="scenario-picker" aria-label="Учебные сценарии">
   {% for scenario in scenarios %}
     {% if scenario.slug == game.slug %}
       <span class="scenario-option selected" aria-current="true">{{ scenario.title }}</span>
     {% else %}
-      <a class="scenario-option" href="{{ url_for('week', slug=scenario.slug) }}">{{ scenario.title }}</a>
+      {% if tab == 'report' and report_number is not none and report_number < scenario.current_week %}
+        {% set destination = url_for('report', slug=scenario.slug, number=report_number) %}
+      {% else %}
+        {% set destination = url_for(tab, slug=scenario.slug) %}
+      {% endif %}
+      <a class="scenario-option" href="{{ destination }}">{{ scenario.title }}</a>
     {% endif %}
   {% endfor %}
-</div>
+</nav>
 {%- endmacro %}
 
 {% macro chart_scripts() -%}

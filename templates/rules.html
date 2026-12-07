@@ -1,4 +1,5 @@
 {% extends "base.html" %}
+{% from "components.html" import scenario_picker %}
 {% block title %}Правила игры — Магазин Практика{% endblock %}
 {% block content %}
   <section class="page-heading">
@@ -6,6 +7,7 @@
     <h1>Правила игры</h1>
     <p class="lead">Три товара и восемь недель, чтобы управлять учебным магазином.</p>
   </section>
+  <div class="scenario-line">{{ scenario_picker(game, scenarios, 'rules') }}</div>
   <div class="rules-grid">
     <article class="card rule featured-rule">
       <h2>Решения на неделю</h2>

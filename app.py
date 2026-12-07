@@ -5,16 +5,21 @@ import hmac
 import os
 import secrets
 import threading
+import time
 import webbrowser
 from pathlib import Path
 
 import click
 from flask import (
-    Flask, abort, redirect, render_template, request, session, url_for,
+    Flask, abort, flash, redirect, render_template, request, send_from_directory, session, url_for,
 )
+from itsdangerous import BadSignature, URLSafeTimedSerializer
 from werkzeug.serving import make_server
 
 import simulation as sim
+from csv_import import MAX_CSV_BYTES, InvalidImport, import_scenarios
+
+RESET_DELAY_MS = 2000
 
 
 def money(value):
@@ -37,6 +42,7 @@ def create_app(database=None):
         MAX_CONTENT_LENGTH=16 * 1024,
     )
     app.jinja_env.filters.update(money=money, input_money=input_money)
+    reset_signer = URLSafeTimedSerializer(app.secret_key, salt="reset-game")
     path = app.config["DATABASE"]
     path.parent.mkdir(parents=True, exist_ok=True)
     with sim.connect(path) as connection:
@@ -47,18 +53,25 @@ def create_app(database=None):
         return {"week_limit": sim.WEEKS}
 
     def current_game(connection, slug):
-        game = connection.execute("SELECT * FROM games WHERE slug = ?", (slug,)).fetchone()
+        game = sim.get_game(connection, slug)
         if game is None:
             abort(404)
         return game
 
+    def csrf_token():
+        return session.setdefault("csrf", secrets.token_hex(32))
+
+    def verify_csrf():
+        token = session.get("csrf")
+        submitted = request.form.get("csrf_token", "")
+        if not token or not hmac.compare_digest(token.encode(), submitted.encode()):
+            abort(400, "Срок действия формы истёк. Откройте страницу заново.")
+        return token
+
     def render_week(connection, game, values=None, errors=None, budget_error=None):
         products = sim.get_products(connection, game["id"])
         turns = sim.get_turns(connection, game["id"])
-        scenarios = connection.execute("SELECT * FROM games ORDER BY id").fetchall()
-        week = game["current_week"]
-        if week > sim.WEEKS:
-            return redirect(url_for("final", slug=game["slug"]))
+        scenarios = sim.get_scenarios(connection)
         if values is None:
             values = {}
             for product in products:
@@ -70,7 +83,6 @@ def create_app(database=None):
         purchases = sum(p["cost"] * parsed[p["id"]].quantity for p in products) if not invalid else None
         marketing = sum(d.marketing for d in parsed.values()) if not invalid else None
         spending = purchases + marketing + game["weekly_expenses"] if not invalid else None
-        token = session.setdefault("csrf", secrets.token_hex(32))
         chart = {
             "labels": [p["name"] for p in products],
             "stock": [p["stock"] for p in products],
@@ -79,7 +91,7 @@ def create_app(database=None):
         return render_template(
             "week.html", page="week", game=game, products=products, scenarios=scenarios,
             totals=sim.totals(game, products, turns), values=values, errors=errors or {},
-            budget_error=budget_error, csrf_token=token, chart=chart,
+            budget_error=budget_error, csrf_token=csrf_token(), chart=chart, has_turns=bool(turns),
             purchases=purchases, marketing=marketing, spending=spending,
         )
 
@@ -91,12 +103,12 @@ def create_app(database=None):
 
     @app.post("/scenarios/<slug>/weeks/<int:number>")
     def submit_week(slug, number):
-        token = session.get("csrf")
-        submitted = request.form.get("csrf_token", "")
-        if not token or not hmac.compare_digest(token.encode(), submitted.encode()):
-            abort(400, "Срок действия формы истёк. Откройте страницу недели заново.")
+        verify_csrf()
         with sim.connect(path) as connection:
             game = current_game(connection, slug)
+            generation = request.form.get("generation")
+            if generation != str(game["generation"]):
+                abort(409, "Игра была сброшена. Откройте текущую неделю.")
             existing = connection.execute(
                 "SELECT id FROM turns WHERE game_id = ? AND week = ?", (game["id"], number),
             ).fetchone()
@@ -109,7 +121,7 @@ def create_app(database=None):
             if errors:
                 return render_week(connection, game, request.form, errors), 422
             try:
-                sim.run_turn(connection, game["id"], number, decisions)
+                sim.run_turn(connection, game["id"], number, decisions, generation=int(generation))
             except sim.BudgetError as error:
                 message = f"Для проведения недели не хватает {money(error.shortfall)}."
                 return render_week(connection, game, request.form, budget_error=message), 422
@@ -131,6 +143,7 @@ def create_app(database=None):
                     abort(404)
             return render_template(
                 "report.html", page="report", game=game, turn=turn, turns=turns,
+                scenarios=sim.get_scenarios(connection), report_number=number,
                 results=sim.get_report(connection, turn["id"]) if turn else [],
             )
 
@@ -145,7 +158,7 @@ def create_app(database=None):
                 "revenue": [turn["revenue"] for turn in turns],
                 "profit": [turn["profit"] for turn in turns],
             }
-            scenarios = connection.execute("SELECT * FROM games ORDER BY id").fetchall()
+            scenarios = sim.get_scenarios(connection)
             return render_template(
                 "final.html", page="final", game=game, turns=turns, chart=chart,
                 scenarios=scenarios, totals=sim.totals(game, products, turns),
@@ -156,7 +169,69 @@ def create_app(database=None):
         with sim.connect(path, snapshot=True) as connection:
             return render_template(
                 "rules.html", page="rules", game=current_game(connection, slug),
+                scenarios=sim.get_scenarios(connection),
             )
+
+    @app.route("/scenarios/<slug>/reset", methods=["GET", "POST"])
+    def reset(slug):
+        with sim.connect(path) as connection:
+            game = current_game(connection, slug)
+            token_data = [game["id"], game["generation"], game["current_week"]]
+            if request.method == "POST":
+                token = verify_csrf()
+                try:
+                    challenge = reset_signer.loads(request.form.get("challenge", ""), max_age=900)
+                except BadSignature:
+                    abort(400, "Откройте подтверждение сброса заново.")
+                if challenge[:4] != [*token_data, token]:
+                    abort(409, "Игра изменилась. Откройте подтверждение сброса заново.")
+                if time.time_ns() - challenge[4] < RESET_DELAY_MS * 1_000_000:
+                    abort(400, "Подождите две секунды перед подтверждением сброса.")
+                try:
+                    sim.reset_game(connection, *token_data)
+                except sim.WeekConflict as error:
+                    abort(409, str(error))
+                flash("Игра сброшена. Восстановлены стартовый баланс и остатки.", "success")
+                return redirect(url_for("week", slug=slug), code=303)
+            token = csrf_token()
+            return render_template(
+                "reset.html", page="week", game=game, csrf_token=token, delay_ms=RESET_DELAY_MS,
+                challenge=reset_signer.dumps([*token_data, token, time.time_ns()]),
+            )
+
+    @app.route("/scenarios/<slug>/import", methods=["GET", "POST"])
+    def import_csv(slug):
+        errors = []
+        with sim.connect(path) as connection:
+            game = current_game(connection, slug)
+            if request.method == "POST":
+                request.max_content_length = 2 * MAX_CSV_BYTES + 16 * 1024
+                verify_csrf()
+                try:
+                    added = import_scenarios(
+                        connection, request.files.get("scenarios"), request.files.get("products"),
+                    )
+                except InvalidImport as failure:
+                    errors = failure.errors
+                else:
+                    flash(
+                        f"Добавлено сценариев: {added.scenarios}, товаров: {added.products}. "
+                        f"Пропущено дублей: {added.duplicates}.",
+                        "success",
+                    )
+                    return redirect(url_for("import_csv", slug=slug), code=303)
+            return render_template(
+                "import.html", page="import_csv", game=game, csrf_token=csrf_token(),
+                errors=errors, max_kib=MAX_CSV_BYTES // 1024,
+            ), 422 if errors else 200
+
+    @app.get("/examples/templates/<filename>")
+    def csv_template(filename):
+        if filename not in {"scenarios.csv", "products.csv"}:
+            abort(404)
+        return send_from_directory(
+            sim.ROOT / "examples", filename, as_attachment=True, mimetype="text/csv; charset=utf-8",
+        )
 
     @app.errorhandler(400)
     @app.errorhandler(404)

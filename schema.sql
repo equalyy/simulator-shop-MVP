@@ -7,6 +7,8 @@ CREATE TABLE IF NOT EXISTS games (
     description TEXT NOT NULL,
     weekly_expenses INTEGER NOT NULL CHECK (weekly_expenses >= 0),
     cash INTEGER NOT NULL CHECK (cash >= 0),
+    initial_cash INTEGER NOT NULL DEFAULT 0 CHECK (initial_cash >= 0),
+    generation INTEGER NOT NULL DEFAULT 0 CHECK (generation >= 0),
     current_week INTEGER NOT NULL DEFAULT 1 CHECK (current_week BETWEEN 1 AND 9)
 );
 
@@ -19,6 +21,7 @@ CREATE TABLE IF NOT EXISTS products (
     base_price INTEGER NOT NULL CHECK (base_price > 0),
     base_demand INTEGER NOT NULL CHECK (base_demand >= 0),
     stock INTEGER NOT NULL CHECK (stock >= 0),
+    initial_stock INTEGER NOT NULL DEFAULT 0 CHECK (initial_stock >= 0),
     suggested_quantity INTEGER NOT NULL CHECK (suggested_quantity >= 0),
     suggested_marketing INTEGER NOT NULL CHECK (suggested_marketing >= 0)
 );

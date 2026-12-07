@@ -1,0 +1,4 @@
+﻿scenario_slug;name;cost;base_price;base_demand;stock;suggested_quantity;suggested_marketing
+office;Блокнот;160,00;390,00;25;12;15;200,00
+office;Ручка;45,00;120,00;38;20;20;150,00
+office;Настольный органайзер;350,00;790,00;14;8;8;250,00

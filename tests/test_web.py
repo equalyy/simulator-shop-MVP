@@ -17,7 +17,7 @@ class WebTests(unittest.TestCase):
 
     def week_form(self, slug):
         page = self.client.get(f"/scenarios/{slug}").get_data(as_text=True)
-        return dict(re.findall(r'name="(csrf_token|quantity_[0-9]+|price_[0-9]+|marketing_[0-9]+)" value="([^"]*)"', page))
+        return dict(re.findall(r'name="(csrf_token|generation|quantity_[0-9]+|price_[0-9]+|marketing_[0-9]+)" value="([^"]*)"', page))
 
     def test_examples_are_visible_on_fresh_launch(self):
         page = self.client.get("/").get_data(as_text=True)
@@ -86,5 +86,7 @@ class WebTests(unittest.TestCase):
         self.assertIn("8 из 8", final)
         for week in range(1, 9):
             self.assertIn(f"/scenarios/starter/reports/{week}", final)
-        self.assertEqual(self.client.get("/").location, "/scenarios/starter/final")
+        completed = self.client.get("/")
+        self.assertEqual(completed.status_code, 200)
+        self.assertIn("Игра завершена", completed.get_data(as_text=True))
         self.assertEqual(self.client.post("/scenarios/starter/weeks/9", data=form).status_code, 409)

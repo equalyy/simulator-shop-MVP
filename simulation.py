@@ -53,31 +53,91 @@ def connect(path, *, snapshot=False):
         connection.close()
 
 
+def add_scenario(connection, scenario, products):
+    cursor = connection.execute(
+        """INSERT INTO games (slug, title, description, cash, initial_cash, weekly_expenses)
+           VALUES (:slug, :title, :description, :cash, :cash, :weekly_expenses)""",
+        scenario,
+    )
+    connection.executemany(
+        """INSERT INTO products
+           (game_id, name, image_key, cost, base_price, base_demand, stock, initial_stock,
+            suggested_quantity, suggested_marketing)
+           VALUES (:game_id, :name, :image_key, :cost, :base_price, :base_demand,
+                   :stock, :stock, :suggested_quantity, :suggested_marketing)""",
+        [dict(product, game_id=cursor.lastrowid) for product in products],
+    )
+
+
+def get_game(connection, slug):
+    return connection.execute("SELECT * FROM games WHERE slug = ?", (slug,)).fetchone()
+
+
+def get_scenarios(connection):
+    return connection.execute("SELECT * FROM games ORDER BY id").fetchall()
+
+
 def load_examples(connection):
     scenarios = json.loads((ROOT / "examples/scenarios.json").read_text(encoding="utf-8"))
     with connection:
         connection.execute("BEGIN IMMEDIATE")
         for scenario in scenarios:
-            cursor = connection.execute(
-                """INSERT INTO games (slug, title, description, cash, weekly_expenses)
-                   VALUES (:slug, :title, :description, :cash, :weekly_expenses)
-                   ON CONFLICT(slug) DO NOTHING""",
-                scenario,
-            )
-            if cursor.rowcount:
-                connection.executemany(
-                    """INSERT INTO products
-                       (game_id, name, image_key, cost, base_price, base_demand, stock,
-                        suggested_quantity, suggested_marketing)
-                       VALUES (:game_id, :name, :image_key, :cost, :base_price, :base_demand,
-                               :stock, :suggested_quantity, :suggested_marketing)""",
-                    [dict(product, game_id=cursor.lastrowid) for product in scenario["products"]],
-                )
+            if get_game(connection, scenario["slug"]) is None:
+                add_scenario(connection, scenario, scenario["products"])
 
 
 def initialize(connection):
     connection.executescript((ROOT / "schema.sql").read_text(encoding="utf-8"))
+    with connection:
+        connection.execute("BEGIN IMMEDIATE")
+        columns = {row["name"] for row in connection.execute("PRAGMA table_info(games)")}
+        if "generation" not in columns:
+            connection.execute(
+                "ALTER TABLE games ADD COLUMN generation INTEGER NOT NULL DEFAULT 0 CHECK (generation >= 0)"
+            )
+            connection.execute(
+                "ALTER TABLE games ADD COLUMN initial_cash INTEGER NOT NULL DEFAULT 0 CHECK (initial_cash >= 0)"
+            )
+            connection.execute(
+                """UPDATE games SET initial_cash = COALESCE(
+                       (SELECT opening_cash FROM turns WHERE game_id = games.id AND week = 1), cash
+                   )"""
+            )
+            connection.execute(
+                "ALTER TABLE products ADD COLUMN initial_stock INTEGER NOT NULL DEFAULT 0 CHECK (initial_stock >= 0)"
+            )
+            # Reverse week one's stock equation using its saved decision and result.
+            connection.execute(
+                """UPDATE products SET initial_stock = COALESCE(
+                       (SELECT r.closing_stock + r.sales - d.quantity
+                        FROM decisions d JOIN results r ON r.decision_id = d.id
+                        JOIN turns t ON t.id = d.turn_id
+                        WHERE d.product_id = products.id AND t.week = 1), stock
+                   )"""
+            )
     load_examples(connection)
+
+
+def reset_game(connection, game_id, generation, week):
+    with connection:
+        connection.execute("BEGIN IMMEDIATE")
+        change = connection.execute(
+            """UPDATE games SET cash = initial_cash, current_week = 1, generation = generation + 1
+               WHERE id = ? AND generation = ? AND current_week = ?""",
+            (game_id, generation, week),
+        )
+        if not change.rowcount:
+            raise WeekConflict("Игра изменилась. Откройте подтверждение сброса заново.")
+        connection.execute(
+            """DELETE FROM results WHERE decision_id IN
+                   (SELECT d.id FROM decisions d JOIN turns t ON t.id = d.turn_id WHERE t.game_id = ?)""",
+            (game_id,),
+        )
+        connection.execute(
+            "DELETE FROM decisions WHERE turn_id IN (SELECT id FROM turns WHERE game_id = ?)", (game_id,)
+        )
+        connection.execute("DELETE FROM turns WHERE game_id = ?", (game_id,))
+        connection.execute("UPDATE products SET stock = initial_stock WHERE game_id = ?", (game_id,))
 
 
 def get_products(connection, game_id):
@@ -164,10 +224,12 @@ def to_kopecks(raw):
     return int(whole) * 100 + int(fraction.ljust(2, "0"))
 
 
-def run_turn(connection, game_id, week, decisions):
+def run_turn(connection, game_id, week, decisions, *, generation=0):
     with connection:
         connection.execute("BEGIN IMMEDIATE")
         game = connection.execute("SELECT * FROM games WHERE id = ?", (game_id,)).fetchone()
+        if game["generation"] != generation:
+            raise WeekConflict("Игра была сброшена. Откройте текущую неделю.")
         existing = connection.execute(
             "SELECT id FROM turns WHERE game_id = ? AND week = ?", (game_id, week)
         ).fetchone()

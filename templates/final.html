@@ -9,10 +9,13 @@
     <p class="lead">Проведено недель · {{ turns|length }} из {{ week_limit }}</p>
   </section>
   <div class="action-row">
-    {{ scenario_picker(game, scenarios) }}
-    {% if game.current_week <= week_limit %}
-    <a class="button primary" href="{{ url_for('week', slug=game.slug) }}">К неделе {{ game.current_week }} <span aria-hidden="true">→</span></a>
-    {% endif %}
+    {{ scenario_picker(game, scenarios, 'final') }}
+    <div class="button-row">
+      {% if turns %}<a class="button outline" href="{{ url_for('reset', slug=game.slug) }}">Сбросить игру</a>{% endif %}
+      <a class="button primary" href="{{ url_for('week', slug=game.slug) }}">
+        {{ 'К неделе ' ~ game.current_week if game.current_week <= week_limit else 'К управлению' }} <span aria-hidden="true">→</span>
+      </a>
+    </div>
   </div>
   {{ overview(totals, 'Текущий баланс') }}
   {% if turns %}

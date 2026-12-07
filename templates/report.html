@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% from "components.html" import metric %}
+{% from "components.html" import metric, scenario_picker %}
 {% block title %}Недельный отчёт — Магазин Практика{% endblock %}
 {% block content %}
   <section class="page-heading">
@@ -7,6 +7,7 @@
     <h1>{% if turn %}Отчёт за неделю {{ turn.week }}{% else %}Недельные отчёты{% endif %}</h1>
     <p class="lead">Продажи, потерянный спрос и запасы на конец недели.</p>
   </section>
+  <div class="scenario-line">{{ scenario_picker(game, scenarios, 'report', report_number) }}</div>
   {% if turn %}
     <div class="action-row">
       <nav class="scenario-picker" aria-label="Отчёты по неделям">

@@ -56,3 +56,24 @@ if (form) {
 
   form.addEventListener("input", updateBudget);
 }
+
+const resetConfirm = document.getElementById("reset-confirm");
+if (resetConfirm) {
+  const counter = document.getElementById("reset-counter");
+  const deadline = performance.now() + Number(resetConfirm.dataset.delay);
+
+  function tick() {
+    const remaining = deadline - performance.now();
+    if (remaining <= 0) {
+      counter.hidden = true;
+      resetConfirm.disabled = false;
+      return;
+    }
+    const seconds = Math.ceil(remaining / 1000);
+    counter.textContent = "· " + seconds + " с";
+    setTimeout(tick, remaining - (seconds - 1) * 1000);
+  }
+
+  resetConfirm.disabled = true;
+  tick();
+}

@@ -1,0 +1,22 @@
+{% extends "base.html" %}
+{% block title %}Сброс игры — Магазин Практика{% endblock %}
+{% block content %}
+  <section class="page-heading">
+    <span class="eyebrow"><span class="dot" aria-hidden="true"></span> {{ game.title }}</span>
+    <h1>Сбросить игру?</h1>
+    <p class="lead">Вы вернётесь к первой неделе с первоначальным балансом и запасами.</p>
+  </section>
+  <form class="card reset-panel" method="post" action="{{ url_for('reset', slug=game.slug) }}">
+    <h2>Подтверждение сброса</h2>
+    <p class="muted">Решения и отчёты этого сценария будут удалены. Прогресс других сценариев сохранится.</p>
+    <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+    <input type="hidden" name="challenge" value="{{ challenge }}">
+    <div class="button-row">
+      <a class="button outline" href="{{ url_for('week', slug=game.slug) }}">Отмена</a>
+      <button class="button primary" id="reset-confirm" data-delay="{{ delay_ms }}" type="submit" disabled autocomplete="off">
+        Сбросить игру<span id="reset-counter">· {{ delay_ms // 1000 }} с</span>
+      </button>
+    </div>
+    <noscript><p class="muted small">Для отсчёта подтверждения включите JavaScript.</p></noscript>
+  </form>
+{% endblock %}

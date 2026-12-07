@@ -1,0 +1,40 @@
+{% extends "base.html" %}
+{% block title %}Импорт CSV — Магазин Практика{% endblock %}
+{% block content %}
+  <section class="page-heading">
+    <h1>Импорт CSV</h1>
+    <p class="lead">Добавьте собственные учебные сценарии. Каждый сценарий начинается с трёх товаров и первой недели.</p>
+  </section>
+  <div class="workspace">
+    <form class="card import-panel" method="post" enctype="multipart/form-data" action="{{ url_for('import_csv', slug=game.slug) }}">
+      <h2>Загрузка файлов</h2>
+      <p class="muted small" id="import-format">Формат CSV в UTF-8. До {{ max_kib }} КиБ на файл. Укажите деньги в рублях, количество и спрос — в штуках.</p>
+      {% if errors %}
+      <div class="notice notice-errors" role="alert">
+        <h3>Импорт не выполнен</h3>
+        <ul>{% for error in errors[:20] %}<li>{{ error }}</li>{% endfor %}</ul>
+        {% if errors|length > 20 %}<p>Других ошибок: {{ errors|length - 20 }}.</p>{% endif %}
+      </div>
+      {% endif %}
+      <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+      <div class="upload-field">
+        <label for="scenarios">Файл сценариев</label>
+        <input id="scenarios" name="scenarios" type="file" accept=".csv,text/csv" required aria-describedby="import-format">
+      </div>
+      <div class="upload-field">
+        <label for="products">Файл товаров</label>
+        <input id="products" name="products" type="file" accept=".csv,text/csv" required aria-describedby="import-format">
+      </div>
+      <div class="button-row">
+        <button class="button primary" type="submit">Проверить и импортировать <span aria-hidden="true">→</span></button>
+        <a class="button outline" href="{{ url_for('week', slug=game.slug) }}">К управлению</a>
+      </div>
+    </form>
+    <aside class="card template-panel">
+      <h2>Шаблоны CSV</h2>
+      <p class="muted small">В шаблонах есть пример. Код <code>slug</code> из файла сценариев укажите в <code>scenario_slug</code> у каждого из трёх товаров.</p>
+      <a class="button outline" href="{{ url_for('csv_template', filename='scenarios.csv') }}">Скачать сценарии <span aria-hidden="true">↓</span></a>
+      <a class="button outline" href="{{ url_for('csv_template', filename='products.csv') }}">Скачать товары <span aria-hidden="true">↓</span></a>
+    </aside>
+  </div>
+{% endblock %}

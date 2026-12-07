@@ -3,34 +3,47 @@
 {% block title %}Управление неделей — Магазин Практика{% endblock %}
 {% block scripts %}{{ chart_scripts() }}{% endblock %}
 {% block content %}
-  {% set week = game.current_week %}
+  {% set finished = game.current_week > week_limit %}
+  {% set week = [game.current_week, week_limit]|min %}
   <section class="week-heading" aria-labelledby="week-title">
     <div>
       <span class="eyebrow"><span class="dot" aria-hidden="true"></span> Симулятор интернет-магазина</span>
       <h1 id="week-title">Управление магазином</h1>
-      <p class="lead">Запланируйте закупки, цены и продвижение на неделю.</p>
+      <p class="lead">{{ 'Все восемь недель проведены. Отчёты и состояние склада доступны для просмотра.' if finished else 'Запланируйте закупки, цены и продвижение на неделю.' }}</p>
     </div>
     <div class="progress-panel" aria-label="Неделя {{ week }} из {{ week_limit }}">
-      <div class="progress-header"><span>Ход игры</span><strong>Неделя {{ week }} <span class="muted">/ {{ week_limit }}</span></strong></div>
+      <div class="progress-header"><span>{{ 'Игра завершена' if finished else 'Ход игры' }}</span><strong>Неделя {{ week }} <span class="muted">/ {{ week_limit }}</span></strong></div>
       <ol class="progress">
         {% for number in range(1, week_limit + 1) %}
-        <li class="{{ 'done' if number < week else 'current' if number == week else '' }}"
-          {% if number == week %}aria-current="step"{% endif %}><span>{{ number }}</span></li>
+        <li class="{{ 'done' if finished or number < week else 'current' if number == week else '' }}"
+          {% if not finished and number == week %}aria-current="step"{% endif %}><span>{{ number }}</span></li>
         {% endfor %}
       </ol>
     </div>
   </section>
 
   <div class="scenario-line">
-    {{ scenario_picker(game, scenarios) }}
-    <p class="small muted">{{ game.description }}</p>
+    {{ scenario_picker(game, scenarios, 'week') }}
+    {% if game.description %}<p class="small muted">{{ game.description }}</p>{% endif %}
+    {% if has_turns %}<a class="button outline reset-link" href="{{ url_for('reset', slug=game.slug) }}">Сбросить игру</a>{% endif %}
   </div>
 
-  {{ overview(totals, 'На начало недели') }}
+  {{ overview(totals, 'На конец игры' if finished else 'На начало недели') }}
+
+  {% if finished %}
+  <section class="card finished-panel">
+    <div><h2>Последняя неделя проведена</h2><p class="muted small">Откройте отчёты, чтобы пересмотреть результаты по товарам.</p></div>
+    <div class="button-row">
+      <a class="button outline" href="{{ url_for('report', slug=game.slug) }}">К отчётам</a>
+      <a class="button primary" href="{{ url_for('final', slug=game.slug) }}">Итоги игры <span aria-hidden="true">→</span></a>
+    </div>
+  </section>
+  {% else %}
 
   <form class="workspace" method="post" action="{{ url_for('submit_week', slug=game.slug, number=week) }}"
     id="week-form" data-cash="{{ game.cash }}" data-fixed="{{ game.weekly_expenses }}">
     <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+    <input type="hidden" name="generation" value="{{ game.generation }}">
     <section class="card decisions" aria-labelledby="decisions-title">
       <div class="panel-heading">
         <div><h2 id="decisions-title">Решения на неделю</h2><p class="muted small">Укажите параметры для каждого товара. Все поля обязательны.</p></div>
@@ -83,10 +96,11 @@
       <button class="button primary run" type="submit">Провести неделю <span aria-hidden="true">→</span></button>
     </aside>
   </form>
+  {% endif %}
 
   <section class="card chart-panel" aria-labelledby="stock-title">
     <div class="panel-heading">
-      <div><h2 id="stock-title">Остатки и базовый спрос</h2><p class="muted small">Данные на начало недели, шт.</p></div>
+      <div><h2 id="stock-title">Остатки и базовый спрос</h2><p class="muted small">{{ 'Данные на конец игры, шт.' if finished else 'Данные на начало недели, шт.' }}</p></div>
     </div>
     <div class="chart-space"><canvas id="inventory-chart" role="img" aria-label="Остатки и базовый спрос по товарам"></canvas></div>
     <script type="application/json" id="inventory-data">{{ chart|tojson }}</script>
