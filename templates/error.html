@@ -1,0 +1,8 @@
+{% extends "base.html" %}
+{% block title %}Магазин Практика{% endblock %}
+{% block content %}
+<section class="card empty">
+  <h1>{{ title }}</h1>
+  <a class="button primary" href="{{ url_for('week') }}">К управлению <span aria-hidden="true">→</span></a>
+</section>
+{% endblock %}

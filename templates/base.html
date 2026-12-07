@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#fbfbf5">
+  <title>{% block title %}Магазин Практика{% endblock %}</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+  {% block scripts %}{% endblock %}
+</head>
+<body>
+  <a class="skip" href="#content">Перейти к содержимому</a>
+  <header class="topbar">
+    <div class="shell topbar-inner">
+      <a class="brand" href="{{ url_for('week') }}">
+        <span class="brand-icon" aria-hidden="true"><i></i></span>
+        <span>Магазин<span class="brand-name">Практика</span></span>
+      </a>
+      {% set slug = game.slug if game is defined else 'starter' %}
+      <button class="menu-button" id="menu-button" aria-expanded="false" aria-controls="primary-nav">Меню</button>
+      <nav class="navigation" id="primary-nav" aria-label="Основная навигация">
+        {% for key, label in [('week', 'Управление'), ('report', 'Отчёты'), ('final', 'Итоги'), ('rules', 'Правила')] %}
+        <a href="{{ url_for(key, slug=slug) }}" {% if page == key %}aria-current="page"{% endif %}>{{ label }}</a>
+        {% endfor %}
+      </nav>
+      <span class="learning"><i aria-hidden="true"></i> Учебный режим</span>
+    </div>
+  </header>
+  <main class="shell main" id="content">
+    {% block content %}{% endblock %}
+  </main>
+  <footer class="footer"><div class="shell footer-inner">
+    <span>Магазин Практика</span>
+    <span>Учебная симуляция <span class="separator">·</span> Товары и цены вымышлены</span>
+  </div></footer>
+  <script defer src="{{ url_for('static', filename='ui.js') }}"></script>
+</body>
+</html>

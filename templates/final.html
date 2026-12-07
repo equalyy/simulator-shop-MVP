@@ -1,0 +1,46 @@
+{% extends "base.html" %}
+{% from "components.html" import overview, scenario_picker, chart_scripts %}
+{% block title %}Итоги игры — Магазин Практика{% endblock %}
+{% block scripts %}{% if turns %}{{ chart_scripts() }}{% endif %}{% endblock %}
+{% block content %}
+  <section class="page-heading">
+    <span class="eyebrow"><span class="dot" aria-hidden="true"></span> {{ game.title }}</span>
+    <h1>{% if game.current_week > week_limit %}Итоги игры{% else %}Текущие результаты{% endif %}</h1>
+    <p class="lead">Проведено недель · {{ turns|length }} из {{ week_limit }}</p>
+  </section>
+  <div class="action-row">
+    {{ scenario_picker(game, scenarios) }}
+    {% if game.current_week <= week_limit %}
+    <a class="button primary" href="{{ url_for('week', slug=game.slug) }}">К неделе {{ game.current_week }} <span aria-hidden="true">→</span></a>
+    {% endif %}
+  </div>
+  {{ overview(totals, 'Текущий баланс') }}
+  {% if turns %}
+    <section class="card chart-panel">
+      <div class="panel-heading">
+        <div><h2>Выручка и прибыль</h2><p class="muted small">По проведённым неделям, ₽</p></div>
+      </div>
+      <div class="chart-space"><canvas id="results-chart" role="img" aria-label="Выручка и прибыль по неделям"></canvas></div>
+      <script type="application/json" id="results-data">{{ chart|tojson }}</script>
+    </section>
+    <section class="card chart-panel">
+      <h2>История недель</h2>
+      <div class="scroll-table" tabindex="0" role="region" aria-label="История недель">
+        <table class="report-table">
+          <thead><tr><th scope="col">Неделя</th><th scope="col">Выручка</th><th scope="col">Чистая прибыль</th><th scope="col">Деньги</th><th scope="col">Стоимость запасов</th></tr></thead>
+          <tbody>{% for turn in turns %}
+          <tr>
+            <th scope="row"><a href="{{ url_for('report', slug=game.slug, number=turn.week) }}">Неделя {{ turn.week }} →</a></th>
+            <td>{{ turn.revenue|money }}</td><td>{{ turn.profit|money }}</td><td>{{ turn.closing_cash|money }}</td><td>{{ turn.inventory_value|money }}</td>
+          </tr>
+          {% endfor %}</tbody>
+        </table>
+      </div>
+    </section>
+  {% else %}
+    <section class="card empty">
+      <h2>Итоги появятся после первого хода</h2>
+      <p class="muted">Проведите неделю, чтобы увидеть динамику выручки и прибыли.</p>
+    </section>
+  {% endif %}
+{% endblock %}

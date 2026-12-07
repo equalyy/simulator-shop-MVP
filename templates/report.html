@@ -1,0 +1,65 @@
+{% extends "base.html" %}
+{% from "components.html" import metric %}
+{% block title %}Недельный отчёт — Магазин Практика{% endblock %}
+{% block content %}
+  <section class="page-heading">
+    <span class="eyebrow"><span class="dot" aria-hidden="true"></span> {{ game.title }}</span>
+    <h1>{% if turn %}Отчёт за неделю {{ turn.week }}{% else %}Недельные отчёты{% endif %}</h1>
+    <p class="lead">Продажи, потерянный спрос и запасы на конец недели.</p>
+  </section>
+  {% if turn %}
+    <div class="action-row">
+      <nav class="scenario-picker" aria-label="Отчёты по неделям">
+        {% for item in turns %}
+          <a class="scenario-option {{ 'selected' if item.week == turn.week else '' }}" {% if item.week == turn.week %}aria-current="page"{% endif %}
+            href="{{ url_for('report', slug=game.slug, number=item.week) }}">Неделя {{ item.week }}</a>
+        {% endfor %}
+      </nav>
+      {% if game.current_week > week_limit %}
+        <a class="button primary" href="{{ url_for('final', slug=game.slug) }}">Итоги игры <span aria-hidden="true">→</span></a>
+      {% else %}
+        <a class="button primary" href="{{ url_for('week', slug=game.slug) }}">К неделе {{ game.current_week }} <span aria-hidden="true">→</span></a>
+      {% endif %}
+    </div>
+    <div class="metrics">
+      {{ metric('Деньги на счёте', turn.closing_cash, '₽', 'На конец недели', true) }}
+      {{ metric('Выручка', turn.revenue, '↗', 'За неделю') }}
+      {{ metric('Чистая прибыль', turn.profit, '≋', 'За неделю') }}
+      {{ metric('Стоимость запасов', turn.inventory_value, '▤', 'На конец недели') }}
+    </div>
+    <section class="card chart-panel">
+      <h2>Продажи по товарам</h2>
+      <div class="scroll-table" tabindex="0" role="region" aria-label="Продажи по товарам">
+        <table class="report-table">
+          <thead><tr><th scope="col">Товар</th><th scope="col">Спрос, шт.</th><th scope="col">Продажи, шт.</th><th scope="col">Потерянный спрос, шт.</th><th scope="col">Выручка</th><th scope="col">Валовая прибыль</th><th scope="col">Остаток, шт.</th></tr></thead>
+          <tbody>
+          {% for result in results %}
+          <tr>
+            <th scope="row">{{ result.name }}</th><td>{{ result.demand }}</td><td>{{ result.sales }}</td>
+            <td>{% if result.lost_demand %}<strong class="loss">{{ result.lost_demand }}</strong>{% else %}0{% endif %}</td>
+            <td>{{ result.revenue|money }}</td><td>{{ result.gross_profit|money }}</td><td>{{ result.closing_stock }}</td>
+          </tr>
+          {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </section>
+    <section class="card chart-panel">
+      <h2>Движение денег</h2>
+      <dl class="budget-items cashflow">
+        <div><dt>На начало недели</dt><dd>{{ turn.opening_cash|money }}</dd></div>
+        <div><dt>Закупки</dt><dd>{{ (-turn.purchases)|money }}</dd></div>
+        <div><dt>Продвижение</dt><dd>{{ (-turn.marketing)|money }}</dd></div>
+        <div><dt>Постоянные расходы</dt><dd>{{ (-turn.fixed_expenses)|money }}</dd></div>
+        <div><dt>Выручка</dt><dd>{{ turn.revenue|money }}</dd></div>
+        <div class="budget-total"><dt>На конец недели</dt><dd>{{ turn.closing_cash|money }}</dd></div>
+      </dl>
+    </section>
+  {% else %}
+    <section class="card empty">
+      <h2>Отчётов пока нет</h2>
+      <p class="muted">Проведите первую неделю, чтобы увидеть результаты.</p>
+      <a class="button primary" href="{{ url_for('week', slug=game.slug) }}">К управлению <span aria-hidden="true">→</span></a>
+    </section>
+  {% endif %}
+{% endblock %}

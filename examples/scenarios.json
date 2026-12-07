@@ -1,0 +1,26 @@
+[
+  {
+    "slug": "starter",
+    "title": "Стартовый магазин",
+    "description": "Сбалансированный ассортимент и запас денег на первые закупки.",
+    "cash": 12000000,
+    "weekly_expenses": 450000,
+    "products": [
+      {"name": "Керамическая кружка", "image_key": "mug", "cost": 32000, "base_price": 79000, "base_demand": 32, "stock": 24, "suggested_quantity": 20, "suggested_marketing": 50000},
+      {"name": "Термос из стали", "image_key": "thermos", "cost": 85000, "base_price": 169000, "base_demand": 18, "stock": 14, "suggested_quantity": 12, "suggested_marketing": 30000},
+      {"name": "Холщовый шопер", "image_key": "tote", "cost": 24000, "base_price": 59000, "base_demand": 26, "stock": 20, "suggested_quantity": 15, "suggested_marketing": 25000}
+    ]
+  },
+  {
+    "slug": "shortage",
+    "title": "Дефицит товара",
+    "description": "При стартовых решениях запаса кружек хватит на 7 из 10 продаж.",
+    "cash": 2500000,
+    "weekly_expenses": 150000,
+    "products": [
+      {"name": "Керамическая кружка", "image_key": "mug", "cost": 5000, "base_price": 10000, "base_demand": 10, "stock": 2, "suggested_quantity": 5, "suggested_marketing": 0},
+      {"name": "Термос из стали", "image_key": "thermos", "cost": 45000, "base_price": 99000, "base_demand": 12, "stock": 8, "suggested_quantity": 4, "suggested_marketing": 0},
+      {"name": "Холщовый шопер", "image_key": "tote", "cost": 17000, "base_price": 39000, "base_demand": 15, "stock": 10, "suggested_quantity": 5, "suggested_marketing": 0}
+    ]
+  }
+]

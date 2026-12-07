@@ -1,0 +1,46 @@
+{% macro metric(label, value, icon, caption, featured=false) -%}
+<article class="card metric{% if featured %} metric-featured{% endif %}">
+  <div class="metric-head"><span>{{ label }}</span><span class="metric-icon{% if icon == '↗' %} rise-icon{% endif %}" aria-hidden="true">{% if icon != '↗' %}{{ icon }}{% endif %}</span></div>
+  <strong class="metric-value">{{ value|money }}</strong>
+  <span class="muted small">{{ caption }}</span>
+</article>
+{%- endmacro %}
+
+{% macro overview(totals, period) -%}
+<div class="metrics" aria-label="Показатели магазина">
+  {{ metric('Деньги на счёте', totals.cash, '₽', period, true) }}
+  {{ metric('Выручка', totals.revenue, '↗', 'За проведённые недели') }}
+  {{ metric('Чистая прибыль', totals.profit, '≋', 'После всех расходов') }}
+  {{ metric('Стоимость запасов', totals.inventory, '▤', 'По закупочным ценам') }}
+</div>
+{%- endmacro %}
+
+{% macro scenario_picker(game, scenarios) -%}
+<div class="scenario-picker" aria-label="Учебные сценарии">
+  {% for scenario in scenarios %}
+    {% if scenario.slug == game.slug %}
+      <span class="scenario-option selected" aria-current="true">{{ scenario.title }}</span>
+    {% else %}
+      <a class="scenario-option" href="{{ url_for('week', slug=scenario.slug) }}">{{ scenario.title }}</a>
+    {% endif %}
+  {% endfor %}
+</div>
+{%- endmacro %}
+
+{% macro chart_scripts() -%}
+<script defer src="{{ url_for('static', filename='vendor/chart.umd.min.js') }}"></script>
+<script defer src="{{ url_for('static', filename='charts.js') }}"></script>
+{%- endmacro %}
+
+{% macro decision_field(key, label, value, error, currency=false) -%}
+<div class="field">
+  <label class="sr-only" for="{{ key }}">{{ label }}</label>
+  <div class="input-wrap{% if error %} invalid{% endif %}">
+    <input id="{{ key }}" name="{{ key }}" value="{{ value }}" type="text"
+      inputmode="{{ 'decimal' if currency else 'numeric' }}" maxlength="{{ 13 if currency else 7 }}"
+      required {% if error %}aria-invalid="true" aria-describedby="{{ key }}_error"{% endif %}>
+    {% if currency %}<span aria-hidden="true">₽</span>{% endif %}
+  </div>
+  {% if error %}<span class="field-error" id="{{ key }}_error">{{ error }}</span>{% endif %}
+</div>
+{%- endmacro %}

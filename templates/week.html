@@ -1,0 +1,97 @@
+{% extends "base.html" %}
+{% from "components.html" import overview, scenario_picker, chart_scripts, decision_field %}
+{% block title %}Управление неделей — Магазин Практика{% endblock %}
+{% block scripts %}{{ chart_scripts() }}{% endblock %}
+{% block content %}
+  {% set week = game.current_week %}
+  <section class="week-heading" aria-labelledby="week-title">
+    <div>
+      <span class="eyebrow"><span class="dot" aria-hidden="true"></span> Симулятор интернет-магазина</span>
+      <h1 id="week-title">Управление магазином</h1>
+      <p class="lead">Запланируйте закупки, цены и продвижение на неделю.</p>
+    </div>
+    <div class="progress-panel" aria-label="Неделя {{ week }} из {{ week_limit }}">
+      <div class="progress-header"><span>Ход игры</span><strong>Неделя {{ week }} <span class="muted">/ {{ week_limit }}</span></strong></div>
+      <ol class="progress">
+        {% for number in range(1, week_limit + 1) %}
+        <li class="{{ 'done' if number < week else 'current' if number == week else '' }}"
+          {% if number == week %}aria-current="step"{% endif %}><span>{{ number }}</span></li>
+        {% endfor %}
+      </ol>
+    </div>
+  </section>
+
+  <div class="scenario-line">
+    {{ scenario_picker(game, scenarios) }}
+    <p class="small muted">{{ game.description }}</p>
+  </div>
+
+  {{ overview(totals, 'На начало недели') }}
+
+  <form class="workspace" method="post" action="{{ url_for('submit_week', slug=game.slug, number=week) }}"
+    id="week-form" data-cash="{{ game.cash }}" data-fixed="{{ game.weekly_expenses }}">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+    <section class="card decisions" aria-labelledby="decisions-title">
+      <div class="panel-heading">
+        <div><h2 id="decisions-title">Решения на неделю</h2><p class="muted small">Укажите параметры для каждого товара. Все поля обязательны.</p></div>
+        <span class="tag">{{ products|length }} товара</span>
+      </div>
+      <div class="scroll-table" tabindex="0" role="region" aria-label="Решения по товарам">
+        <table class="decision-table" role="table">
+          <thead role="rowgroup"><tr role="row"><th scope="col">Товар</th><th scope="col">Остаток</th><th scope="col">Закупка, шт.</th><th scope="col">Цена продажи</th><th scope="col">Продвижение</th></tr></thead>
+          <tbody role="rowgroup">
+          {% for product in products %}
+            {% set suffix = product.id|string %}
+            {% set q, p, m = 'quantity_' ~ suffix, 'price_' ~ suffix, 'marketing_' ~ suffix %}
+            <tr role="row" data-cost="{{ product.cost }}">
+              <th scope="row" role="rowheader">
+                <div class="product">
+                  <span class="product-photo {{ product.image_key }}" aria-hidden="true"></span>
+                  <span><strong>{{ product.name }}</strong>
+                    <small>{{ product.cost|money }} / шт. в закупке</small></span>
+                </div>
+              </th>
+              <td class="stock" role="cell">{{ product.stock }} <span>шт.</span></td>
+              <td data-label="Закупка, шт." role="cell">{{ decision_field(q, 'Закупка, шт. — ' ~ product.name, values.get(q, ''), errors.get(q)) }}</td>
+              <td data-label="Цена" role="cell">{{ decision_field(p, 'Цена продажи, ₽ — ' ~ product.name, values.get(p, ''), errors.get(p), true) }}</td>
+              <td data-label="Продвижение" role="cell">{{ decision_field(m, 'Продвижение, ₽ — ' ~ product.name, values.get(m, ''), errors.get(m), true) }}</td>
+            </tr>
+          {% endfor %}
+          </tbody>
+        </table>
+      </div>
+      <p class="table-note"><span class="info" aria-hidden="true">i</span> Закупка поступит на склад в начале недели.</p>
+    </section>
+
+    <aside class="card budget" aria-labelledby="budget-title">
+      <div class="budget-head">
+        <span class="budget-icon" aria-hidden="true">₽</span>
+        <div><h2 id="budget-title">Бюджет недели</h2><p class="muted small">Расходы до начала продаж</p></div>
+      </div>
+      <dl class="budget-items">
+        <div><dt>Закупка товаров</dt><dd id="budget-purchases">{{ purchases|money if purchases is not none else '—' }}</dd></div>
+        <div><dt>Продвижение</dt><dd id="budget-marketing">{{ marketing|money if marketing is not none else '—' }}</dd></div>
+        <div><dt>Постоянные расходы</dt><dd>{{ game.weekly_expenses|money }}</dd></div>
+        <div class="budget-total"><dt>Всего расходов</dt><dd id="budget-total">{{ spending|money if spending is not none else '—' }}</dd></div>
+      </dl>
+      <p class="budget-feedback{% if budget_error %} field-error{% endif %}" id="budget-feedback" aria-live="polite">
+        {% if budget_error %}{{ budget_error }}
+        {% elif spending is none %}Проверьте значения в форме.
+        {% elif spending > game.cash %}Не хватает {{ (spending - game.cash)|money }}.
+        {% else %}Остаток до продаж · {{ (game.cash - spending)|money }}{% endif %}
+      </p>
+      <button class="button primary run" type="submit">Провести неделю <span aria-hidden="true">→</span></button>
+    </aside>
+  </form>
+
+  <section class="card chart-panel" aria-labelledby="stock-title">
+    <div class="panel-heading">
+      <div><h2 id="stock-title">Остатки и базовый спрос</h2><p class="muted small">Данные на начало недели, шт.</p></div>
+    </div>
+    <div class="chart-space"><canvas id="inventory-chart" role="img" aria-label="Остатки и базовый спрос по товарам"></canvas></div>
+    <script type="application/json" id="inventory-data">{{ chart|tojson }}</script>
+    <details class="chart-details"><summary>Значения по товарам</summary>
+      <ul>{% for product in products %}<li>{{ product.name }} · остаток {{ product.stock }} шт., спрос {{ product.base_demand }} шт. при цене {{ product.base_price|money }}</li>{% endfor %}</ul>
+    </details>
+  </section>
+{% endblock %}
