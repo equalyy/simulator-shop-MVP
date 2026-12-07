@@ -24,7 +24,7 @@
 
   <div class="scenario-line">
     {{ scenario_picker(game, scenarios, 'week') }}
-    {% if game.description %}<p class="small muted">{{ game.description }}</p>{% endif %}
+    {% if game.description and (not plan or week == 1) %}<p class="small muted">{{ game.description }}</p>{% endif %}
     {% if has_turns %}<a class="button outline reset-link" href="{{ url_for('reset', slug=game.slug) }}">Сбросить игру</a>{% endif %}
   </div>
 
@@ -46,7 +46,15 @@
     <input type="hidden" name="generation" value="{{ game.generation }}">
     <section class="card decisions" aria-labelledby="decisions-title">
       <div class="panel-heading">
-        <div><h2 id="decisions-title">Решения на неделю</h2><p class="muted small">Укажите параметры для каждого товара. Все поля обязательны.</p></div>
+        <div>
+          <h2 id="decisions-title">Решения на неделю</h2>
+          {% if plan %}
+            <p class="plan-title">{{ plan.title }}</p>
+            <p class="muted small">{{ plan.note }} Предложенные значения можно менять.</p>
+          {% else %}
+            <p class="muted small">Укажите параметры для каждого товара. Все поля обязательны.</p>
+          {% endif %}
+        </div>
         <span class="tag">{{ products|length }} товара</span>
       </div>
       <div class="scroll-table" tabindex="0" role="region" aria-label="Решения по товарам">

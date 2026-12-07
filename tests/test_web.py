@@ -1,3 +1,4 @@
+import json
 import re
 import tempfile
 import unittest
@@ -74,19 +75,66 @@ class WebTests(unittest.TestCase):
         self.assertEqual(self.client.get("/scenarios/starter/reports/1").status_code, 404)
 
     def test_eight_weeks_and_final_history(self):
-        form = self.week_form("starter")
-        self.assertEqual(self.client.post("/scenarios/starter/weeks/2", data=form).status_code, 409)
-        for week in range(1, 9):
-            form = self.week_form("starter")
-            response = self.client.post(f"/scenarios/starter/weeks/{week}", data=form)
-            self.assertEqual(response.status_code, 303)
-            self.assertTrue(response.location.endswith(f"/reports/{week}"))
-        final = self.client.get("/scenarios/starter/final").get_data(as_text=True)
-        self.assertIn("<h1>Итоги игры</h1>", final)
-        self.assertIn("8 из 8", final)
-        for week in range(1, 9):
-            self.assertIn(f"/scenarios/starter/reports/{week}", final)
-        completed = self.client.get("/")
-        self.assertEqual(completed.status_code, 200)
-        self.assertIn("Игра завершена", completed.get_data(as_text=True))
-        self.assertEqual(self.client.post("/scenarios/starter/weeks/9", data=form).status_code, 409)
+        charts = {}
+        for slug in ("starter", "shortage"):
+            with self.subTest(scenario=slug):
+                form = self.week_form(slug)
+                self.assertEqual(self.client.post(f"/scenarios/{slug}/weeks/2", data=form).status_code, 409)
+                for week in range(1, 9):
+                    form = self.week_form(slug)
+                    response = self.client.post(f"/scenarios/{slug}/weeks/{week}", data=form)
+                    self.assertEqual(response.status_code, 303)
+                    self.assertTrue(response.location.endswith(f"/reports/{week}"))
+                final = self.client.get(f"/scenarios/{slug}/final").get_data(as_text=True)
+                self.assertIn("<h1>Итоги игры</h1>", final)
+                self.assertIn("8 из 8", final)
+                for week in range(1, 9):
+                    self.assertIn(f"/scenarios/{slug}/reports/{week}", final)
+                graph = re.search(r'id="results-data">(.*?)</script>', final).group(1)
+                charts[slug] = json.loads(graph)
+                for series in ("revenue", "profit"):
+                    self.assertEqual(len(set(charts[slug][series])), 8)
+                completed = self.client.get(f"/scenarios/{slug}")
+                self.assertEqual(completed.status_code, 200)
+                self.assertIn("Игра завершена", completed.get_data(as_text=True))
+                self.assertEqual(self.client.post(f"/scenarios/{slug}/weeks/9", data=form).status_code, 409)
+        self.assertNotEqual(charts["starter"]["revenue"], charts["shortage"]["revenue"])
+        self.assertNotEqual(charts["starter"]["profit"], charts["shortage"]["profit"])
+
+    def test_weekly_plan_fields_can_be_edited_and_drive_results(self):
+        first = self.week_form("starter")
+        self.assertEqual(self.client.post("/scenarios/starter/weeks/1", data=first).status_code, 303)
+        second = self.week_form("starter")
+        self.assertEqual(
+            (second["quantity_1"], second["price_1"], second["marketing_1"]),
+            ("27", "1090,00", "350,00"),
+        )
+        second.update(quantity_1="0", price_1="1000", marketing_1="0")
+        response = self.client.post("/scenarios/starter/weeks/2", data=second)
+        self.assertEqual(response.status_code, 303)
+        with connect(self.path) as database:
+            report = database.execute(
+                """SELECT d.quantity, d.price, d.marketing, r.sales, r.revenue
+                   FROM decisions d JOIN results r ON r.decision_id = d.id
+                   JOIN turns t ON t.id = d.turn_id
+                   WHERE t.game_id = 1 AND t.week = 2 AND d.product_id = 1"""
+            ).fetchone()
+            self.assertEqual(tuple(report), (0, 100000, 0, 2, 200000))
+        self.assertEqual(self.week_form("starter")["price_1"], "640,00")
+
+    def test_existing_database_gets_plans_without_rewriting_history(self):
+        self.client.post("/scenarios/shortage/weeks/1", data=self.week_form("shortage"))
+        with connect(self.path) as database, database:
+            saved = database.execute("SELECT * FROM turns").fetchall()
+            database.execute("DROP TABLE planned_decisions")
+            database.execute("DROP TABLE week_plans")
+        reopened = create_app(self.path)
+        result = reopened.test_cli_runner().invoke(args=["seed-examples"])
+        self.assertEqual(result.exit_code, 0, result.output)
+        with connect(self.path) as database:
+            self.assertEqual(database.execute("SELECT * FROM turns").fetchall(), saved)
+            self.assertEqual(database.execute("SELECT count(*) FROM week_plans").fetchone()[0], 16)
+            self.assertEqual(database.execute("SELECT count(*) FROM planned_decisions").fetchone()[0], 42)
+        week_two = reopened.test_client().get("/scenarios/shortage").get_data(as_text=True)
+        self.assertIn("Пополнение кружек", week_two)
+        self.assertIn('name="quantity_4" value="20"', week_two)

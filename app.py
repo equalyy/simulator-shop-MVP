@@ -72,13 +72,19 @@ def create_app(database=None):
         products = sim.get_products(connection, game["id"])
         turns = sim.get_turns(connection, game["id"])
         scenarios = sim.get_scenarios(connection)
+        plan, planned_decisions = sim.get_week_plan(connection, game["id"], game["current_week"])
         if values is None:
             values = {}
             for product in products:
                 key = product["id"]
-                values[f"quantity_{key}"] = str(product["suggested_quantity"])
-                values[f"price_{key}"] = input_money(product["base_price"])
-                values[f"marketing_{key}"] = input_money(product["suggested_marketing"])
+                decision = planned_decisions.get(key)
+                if decision is None:
+                    decision = sim.Decision(
+                        product["suggested_quantity"], product["base_price"], product["suggested_marketing"],
+                    )
+                values[f"quantity_{key}"] = str(decision.quantity)
+                values[f"price_{key}"] = input_money(decision.price)
+                values[f"marketing_{key}"] = input_money(decision.marketing)
         parsed, invalid = sim.parse_decisions(products, values)
         purchases = sum(p["cost"] * parsed[p["id"]].quantity for p in products) if not invalid else None
         marketing = sum(d.marketing for d in parsed.values()) if not invalid else None
@@ -92,7 +98,7 @@ def create_app(database=None):
             "week.html", page="week", game=game, products=products, scenarios=scenarios,
             totals=sim.totals(game, products, turns), values=values, errors=errors or {},
             budget_error=budget_error, csrf_token=csrf_token(), chart=chart, has_turns=bool(turns),
-            purchases=purchases, marketing=marketing, spending=spending,
+            purchases=purchases, marketing=marketing, spending=spending, plan=plan,
         )
 
     @app.get("/")

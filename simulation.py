@@ -79,11 +79,48 @@ def get_scenarios(connection):
 
 def load_examples(connection):
     scenarios = json.loads((ROOT / "examples/scenarios.json").read_text(encoding="utf-8"))
+    weekly_plans = json.loads((ROOT / "examples/weekly_plans.json").read_text(encoding="utf-8"))
     with connection:
         connection.execute("BEGIN IMMEDIATE")
         for scenario in scenarios:
-            if get_game(connection, scenario["slug"]) is None:
+            slug = scenario["slug"]
+            game = get_game(connection, slug)
+            if game is None:
                 add_scenario(connection, scenario, scenario["products"])
+                game = get_game(connection, slug)
+            add_week_plans(connection, game["id"], weekly_plans.get(slug, []))
+
+
+def add_week_plans(connection, game_id, plans):
+    products = {p["image_key"]: p["id"] for p in get_products(connection, game_id)}
+    for plan in plans:
+        cursor = connection.execute(
+            """INSERT INTO week_plans (game_id, week, title, note)
+               VALUES (?, ?, ?, ?) ON CONFLICT(game_id, week) DO NOTHING""",
+            (game_id, plan["week"], plan["title"], plan["note"]),
+        )
+        if cursor.rowcount:
+            decisions = plan.get("decisions", {})
+            connection.executemany(
+                """INSERT INTO planned_decisions (plan_id, product_id, quantity, price, marketing)
+                   VALUES (:plan_id, :product_id, :quantity, :price, :marketing)""",
+                [dict(decision, plan_id=cursor.lastrowid, product_id=products[key])
+                 for key, decision in decisions.items() if key in products],
+            )
+
+
+def get_week_plan(connection, game_id, week):
+    plan = connection.execute(
+        "SELECT * FROM week_plans WHERE game_id = ? AND week = ?", (game_id, week)
+    ).fetchone()
+    if plan is None:
+        return None, {}
+    decisions = connection.execute(
+        "SELECT product_id, quantity, price, marketing FROM planned_decisions WHERE plan_id = ?",
+        (plan["id"],),
+    )
+    return plan, {row["product_id"]: Decision(row["quantity"], row["price"], row["marketing"])
+                  for row in decisions}
 
 
 def initialize(connection):

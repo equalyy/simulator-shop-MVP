@@ -205,6 +205,7 @@ h2 { font-size: 24px; font-weight: 500; line-height: 1.24; }
 .workspace { display: grid; grid-template-columns: minmax(0, 1fr) 315px; gap: 24px; align-items: start; }
 .panel-heading { display: flex; justify-content: space-between; align-items: flex-start; gap: 16px; }
 .panel-heading p, .budget-head p { margin-top: 5px; }
+.plan-title { font-size: 14px; font-weight: 550; }
 .decisions .panel-heading { padding: 23px 24px 18px; }
 .tag { flex: none; border-radius: var(--pill); background: var(--pistachio); padding: 5px 12px; font-size: 12px; }
 .scroll-table { width: 100%; overflow-x: auto; }

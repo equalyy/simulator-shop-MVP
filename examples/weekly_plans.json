@@ -1,0 +1,156 @@
+{
+  "starter": [
+    {
+      "week": 1,
+      "title": "Первые продажи",
+      "note": "Сохраните базовые цены и начните с умеренного продвижения всех трёх товаров."
+    },
+    {
+      "week": 2,
+      "title": "Проверка высокой цены",
+      "note": "Поднимите цены и сократите продвижение, чтобы сравнить спрос с первой неделей.",
+      "decisions": {
+        "mug": {"quantity": 27, "price": 109000, "marketing": 35000},
+        "thermos": {"quantity": 17, "price": 209000, "marketing": 15000},
+        "tote": {"quantity": 18, "price": 75000, "marketing": 0}
+      }
+    },
+    {
+      "week": 3,
+      "title": "Акция на кружки и шоперы",
+      "note": "Пополните склад, снизьте цены и увеличьте продвижение перед акцией.",
+      "decisions": {
+        "mug": {"quantity": 66, "price": 64000, "marketing": 125000},
+        "thermos": {"quantity": 25, "price": 155000, "marketing": 45000},
+        "tote": {"quantity": 48, "price": 49000, "marketing": 80000}
+      }
+    },
+    {
+      "week": 4,
+      "title": "Неделя без продвижения",
+      "note": "Сократите закупку и сравните продажи с результатами акции.",
+      "decisions": {
+        "mug": {"quantity": 16, "price": 86000, "marketing": 0},
+        "thermos": {"quantity": 12, "price": 169000, "marketing": 0},
+        "tote": {"quantity": 14, "price": 59000, "marketing": 0}
+      }
+    },
+    {
+      "week": 5,
+      "title": "Ставка на термосы",
+      "note": "Основная часть бюджета продвижения и самая дорогая партия закупки идут на термосы.",
+      "decisions": {
+        "mug": {"quantity": 28, "price": 89000, "marketing": 20000},
+        "thermos": {"quantity": 36, "price": 199000, "marketing": 100000},
+        "tote": {"quantity": 24, "price": 69000, "marketing": 18000}
+      }
+    },
+    {
+      "week": 6,
+      "title": "Экономия на закупке",
+      "note": "Проверьте, как небольшие партии при более низких ценах влияют на потерянный спрос.",
+      "decisions": {
+        "mug": {"quantity": 12, "price": 74000, "marketing": 10000},
+        "thermos": {"quantity": 8, "price": 159000, "marketing": 10000},
+        "tote": {"quantity": 16, "price": 52000, "marketing": 20000}
+      }
+    },
+    {
+      "week": 7,
+      "title": "Большая поставка",
+      "note": "Пополните весь ассортимент. Часть крупной партии пригодится для финальной распродажи.",
+      "decisions": {
+        "mug": {"quantity": 60, "price": 95000, "marketing": 90000},
+        "thermos": {"quantity": 36, "price": 179000, "marketing": 50000},
+        "tote": {"quantity": 60, "price": 69000, "marketing": 85000}
+      }
+    },
+    {
+      "week": 8,
+      "title": "Финальная распродажа",
+      "note": "Снизьте цены и используйте остатки предыдущей поставки, чтобы завершить игру с небольшим складом.",
+      "decisions": {
+        "mug": {"quantity": 8, "price": 64000, "marketing": 20000},
+        "thermos": {"quantity": 0, "price": 145000, "marketing": 15000},
+        "tote": {"quantity": 10, "price": 48000, "marketing": 30000}
+      }
+    }
+  ],
+  "shortage": [
+    {
+      "week": 1,
+      "title": "Дефицит кружек",
+      "note": "Закупите пять кружек. В отчёте сравните спрос, продажи и остаток."
+    },
+    {
+      "week": 2,
+      "title": "Пополнение кружек",
+      "note": "Увеличьте закупку кружек и проверьте, как меняется потерянный спрос.",
+      "decisions": {
+        "mug": {"quantity": 20, "price": 10000, "marketing": 10000},
+        "thermos": {"quantity": 10, "price": 99000, "marketing": 0},
+        "tote": {"quantity": 16, "price": 39000, "marketing": 0}
+      }
+    },
+    {
+      "week": 3,
+      "title": "Акция при малом запасе",
+      "note": "Усильте продвижение кружек без новой закупки и посмотрите, хватит ли остатков.",
+      "decisions": {
+        "mug": {"quantity": 0, "price": 9000, "marketing": 95000},
+        "thermos": {"quantity": 7, "price": 105000, "marketing": 20000},
+        "tote": {"quantity": 9, "price": 35000, "marketing": 30000}
+      }
+    },
+    {
+      "week": 4,
+      "title": "Продажи без рекламы",
+      "note": "Приостановите продвижение и поднимите цены, пока склад восстанавливается.",
+      "decisions": {
+        "mug": {"quantity": 19, "price": 12000, "marketing": 0},
+        "thermos": {"quantity": 7, "price": 115000, "marketing": 0},
+        "tote": {"quantity": 10, "price": 45000, "marketing": 0}
+      }
+    },
+    {
+      "week": 5,
+      "title": "Запас перед акцией",
+      "note": "Закупите больше обычного. Сравните деньги на счёте со стоимостью запасов в конце недели.",
+      "decisions": {
+        "mug": {"quantity": 35, "price": 13000, "marketing": 0},
+        "thermos": {"quantity": 24, "price": 129000, "marketing": 0},
+        "tote": {"quantity": 33, "price": 49000, "marketing": 0}
+      }
+    },
+    {
+      "week": 6,
+      "title": "Акция с запасом",
+      "note": "Снизьте цены и продвигайте весь ассортимент, используя запас предыдущей недели.",
+      "decisions": {
+        "mug": {"quantity": 3, "price": 8000, "marketing": 60000},
+        "thermos": {"quantity": 4, "price": 85000, "marketing": 25000},
+        "tote": {"quantity": 0, "price": 32000, "marketing": 30000}
+      }
+    },
+    {
+      "week": 7,
+      "title": "Не хватает термосов и шоперов",
+      "note": "Попробуйте провести неделю с маленькой поставкой после акции. Проверьте потерянный спрос по товарам.",
+      "decisions": {
+        "mug": {"quantity": 3, "price": 11500, "marketing": 45000},
+        "thermos": {"quantity": 3, "price": 109000, "marketing": 15000},
+        "tote": {"quantity": 4, "price": 45000, "marketing": 10000}
+      }
+    },
+    {
+      "week": 8,
+      "title": "Восстановление поставок",
+      "note": "Распределите закупки по всем трём товарам, чтобы закрыть спрос в последнюю неделю.",
+      "decisions": {
+        "mug": {"quantity": 18, "price": 11000, "marketing": 20000},
+        "thermos": {"quantity": 19, "price": 102000, "marketing": 35000},
+        "tote": {"quantity": 21, "price": 43000, "marketing": 22000}
+      }
+    }
+  ]
+}

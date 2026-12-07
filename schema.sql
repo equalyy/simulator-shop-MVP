@@ -61,3 +61,22 @@ CREATE TABLE IF NOT EXISTS results (
     gross_profit INTEGER NOT NULL,
     closing_stock INTEGER NOT NULL
 );
+
+CREATE TABLE IF NOT EXISTS week_plans (
+    id INTEGER PRIMARY KEY,
+    game_id INTEGER NOT NULL REFERENCES games(id),
+    week INTEGER NOT NULL CHECK (week BETWEEN 1 AND 8),
+    title TEXT NOT NULL,
+    note TEXT NOT NULL,
+    UNIQUE (game_id, week)
+);
+
+CREATE TABLE IF NOT EXISTS planned_decisions (
+    id INTEGER PRIMARY KEY,
+    plan_id INTEGER NOT NULL REFERENCES week_plans(id),
+    product_id INTEGER NOT NULL REFERENCES products(id),
+    quantity INTEGER NOT NULL CHECK (quantity >= 0),
+    price INTEGER NOT NULL CHECK (price > 0),
+    marketing INTEGER NOT NULL CHECK (marketing >= 0),
+    UNIQUE (plan_id, product_id)
+);
