@@ -1,9 +1,11 @@
 """Локальный симулятор интернет-магазина."""
 
 import argparse
+import errno
 import hmac
 import os
 import secrets
+import socket
 import threading
 import time
 import webbrowser
@@ -14,12 +16,38 @@ from flask import (
     Flask, abort, flash, redirect, render_template, request, send_from_directory, session, url_for,
 )
 from itsdangerous import BadSignature, URLSafeTimedSerializer
-from werkzeug.serving import make_server
+from werkzeug.serving import ThreadedWSGIServer
 
 import simulation as sim
 from csv_import import MAX_CSV_BYTES, InvalidImport, import_scenarios
 
 RESET_DELAY_MS = 2000
+
+
+class LocalServer(ThreadedWSGIServer):
+    allow_reuse_port = False
+    unavailable_port_errors = {errno.EADDRINUSE, errno.EACCES}
+    if os.name == "nt":
+        allow_reuse_address = False
+        unavailable_port_errors.update((errno.WSAEADDRINUSE, errno.WSAEACCES))
+
+    def __init__(self, port, app, *, auto_port):
+        self.auto_port = auto_port
+        super().__init__("127.0.0.1", port, app)
+
+    def server_bind(self):
+        if os.name == "nt":
+            # Windows SO_REUSEADDR can let two listeners bind the same port.
+            self.socket.setsockopt(socket.SOL_SOCKET, socket.SO_EXCLUSIVEADDRUSE, 1)
+        try:
+            super().server_bind()
+        except OSError as error:
+            host, port = self.server_address
+            if not self.auto_port or port == 0 or error.errno not in self.unavailable_port_errors:
+                raise
+            # Bind the actual listening socket to a port selected by the OS.
+            self.server_address = (host, 0)
+            super().server_bind()
 
 
 def money(value):
@@ -261,11 +289,16 @@ def create_app(database=None):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--port", type=int, default=5000)
+    parser.add_argument(
+        "--auto-port", action="store_true", help="выбрать свободный порт, если указанный недоступен",
+    )
     parser.add_argument("--open", action="store_true", help="открыть приложение в браузере")
     args = parser.parse_args()
     app = create_app()
-    server = make_server("127.0.0.1", args.port, app, threaded=True)
+    server = LocalServer(args.port, app, auto_port=args.auto_port)
     url = f"http://127.0.0.1:{server.server_port}/"
+    if args.port and server.server_port != args.port:
+        print(f"Порт {args.port} недоступен. Выбран порт {server.server_port}.")
     print(f"Магазин Практика — {url}", flush=True)
     if args.open:
         threading.Thread(target=webbrowser.open, args=(url,), daemon=True).start()

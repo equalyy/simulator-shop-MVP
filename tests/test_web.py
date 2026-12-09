@@ -1,10 +1,11 @@
 import json
 import re
+import socket
 import tempfile
 import unittest
 from pathlib import Path
 
-from app import create_app
+from app import LocalServer, create_app
 from simulation import connect
 
 
@@ -19,6 +20,19 @@ class WebTests(unittest.TestCase):
     def week_form(self, slug):
         page = self.client.get(f"/scenarios/{slug}").get_data(as_text=True)
         return dict(re.findall(r'name="(csrf_token|generation|quantity_[0-9]+|price_[0-9]+|marketing_[0-9]+)" value="([^"]*)"', page))
+
+    def test_auto_port_binds_another_loopback_port_if_requested_port_is_busy(self):
+        with socket.socket() as occupied:
+            occupied.bind(("127.0.0.1", 0))
+            occupied.listen()
+            port = occupied.getsockname()[1]
+            with LocalServer(port, self.app, auto_port=True) as server:
+                self.assertEqual(server.server_address, ("127.0.0.1", server.server_port))
+                self.assertNotEqual(server.server_port, port)
+                with socket.create_connection(server.server_address, timeout=2):
+                    pass
+                with socket.create_connection(occupied.getsockname(), timeout=2):
+                    pass
 
     def test_examples_are_visible_on_fresh_launch(self):
         page = self.client.get("/").get_data(as_text=True)

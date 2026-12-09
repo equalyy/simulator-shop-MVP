@@ -58,7 +58,7 @@ if errorlevel 1 (
 if errorlevel 1 goto failure
 ".venv\Scripts\python.exe" -m pip check
 if errorlevel 1 goto failure
-".venv\Scripts\python.exe" "%~dp0app.py" --open
+".venv\Scripts\python.exe" "%~dp0app.py" --auto-port --open
 if errorlevel 1 goto failure
 exit /b 0
 
